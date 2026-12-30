@@ -1,0 +1,29 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir zip si hace falta
+        run: if [ -f TypeAndSpeak.zip ]; then unzip -o TypeAndSpeak.zip; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - name: Descargar motor, voz y LAME
+        run: |
+          mkdir -p app/libs app/src/main/assets/st app/src/main/cpp/lame
+          curl -fL -o app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar
+          M=sherpa-onnx-supertonic-3-tts-int8-2026-05-11
+          curl -fL -o m.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$M.tar.bz2
+          tar xjf m.tar.bz2
+          cp $M/*.onnx $M/tts.json $M/unicode_indexer.bin $M/voice.bin app/src/main/assets/st/
+          curl -fL -o lame.tar.gz https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz
+          tar xzf lame.tar.gz -C app/src/main/cpp/lame --strip-components=1
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TypeAndSpeak
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
